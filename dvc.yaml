@@ -1,0 +1,5 @@
+stages:
+  frames:
+    cmd: urbankintsugi
+    deps: [sources.yaml, data/raw, src/urbankintsugi/frames.py]
+    outs: [data/frames]

@@ -1,0 +1,2 @@
+# Une entrée par vidéo placée dans data/raw/ (champs obligatoires : file, url, author, license)
+videos: []
