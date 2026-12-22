@@ -35,3 +35,11 @@ def test_manifest_requires_license(tmp_path):
     manifest.write_text("videos:\n- {file: a.mp4, url: u, author: x}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="license"):
         load_sources(manifest)
+
+
+def test_extract_uses_cache(tmp_path, capsys):
+    noise = np.random.default_rng(0).integers(0, 255, (240, 320, 3), dtype=np.uint8)
+    write_video(tmp_path / "v.avi", noise)
+    first = extract(tmp_path / "v.avi", tmp_path / "out")
+    assert extract(tmp_path / "v.avi", tmp_path / "out") == first
+    assert "déjà extraite" in capsys.readouterr().out

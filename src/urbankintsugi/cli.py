@@ -11,8 +11,9 @@ def main() -> None:
     p.add_argument("--raw", type=Path, default=Path("data/raw"))
     p.add_argument("--out", type=Path, default=Path("data/frames"))
     p.add_argument("--every", type=float, default=1.0)
+    p.add_argument("--force", action="store_true", help="refaire l'extraction")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     for entry in load_sources(args.manifest):
-        n = extract(args.raw / entry["file"], args.out, every_s=args.every)
+        n = extract(args.raw / entry["file"], args.out, every_s=args.every, force=args.force)
         print(f"{entry['file']} : {n} images")
