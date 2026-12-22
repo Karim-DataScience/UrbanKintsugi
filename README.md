@@ -12,7 +12,8 @@ Regrouper par bâtiment des images issues de plusieurs vidéos, puis préparer l
 | Groupes par lumière (CLIP) et par lieu | fait |
 | Images denses d'un groupe pour Postshot | fait |
 | Suivi des essais (MLflow) | fait |
-| Poses COLMAP et lancement automatique de Postshot | à faire |
+| Poses COLMAP et score d'alignement | fait |
+| Entraînement automatique (moteur open source) | à faire |
 
 ## Utilisation
     pip install -e ".[dev,vpr]"   # PyTorch CUDA et LightGlue à installer à part
@@ -21,6 +22,7 @@ Regrouper par bâtiment des images issues de plusieurs vidéos, puis préparer l
     python -m urbankintsugi.verify
     python -m urbankintsugi.regroup
     python -m urbankintsugi.densify jour_06 --src CHEMIN_DES_ORIGINAUX
+    python -m urbankintsugi.poses data/groups_light/jour_06
     mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Les vidéos et les images ne sont jamais versionnées dans Git.

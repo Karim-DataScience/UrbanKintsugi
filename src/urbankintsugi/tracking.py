@@ -14,14 +14,14 @@ def summarize(groups: dict[str, list[str]]) -> dict[str, float]:
     return metrics
 
 
-def log_run(params: dict, metrics: dict, artifact=None, uri=URI) -> bool:
+def log_run(params: dict, metrics: dict, artifact=None, uri=URI, experiment="regroup") -> bool:
     if find_spec("mlflow") is None:
         print("MLflow absent : essai non enregistré (pip install mlflow)")
         return False
     import mlflow
 
     mlflow.set_tracking_uri(uri)
-    mlflow.set_experiment("regroup")
+    mlflow.set_experiment(experiment)
     with mlflow.start_run():
         mlflow.log_params(params)
         mlflow.log_metrics(metrics)

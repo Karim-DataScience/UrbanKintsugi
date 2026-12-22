@@ -11,6 +11,7 @@ dependencies = ["numpy", "opencv-python-headless", "networkx", "pyyaml"]
 [project.optional-dependencies]
 vpr = ["huggingface_hub", "safetensors", "pillow", "open_clip_torch"]
 track = ["mlflow"]
+sfm = ["pycolmap"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]
