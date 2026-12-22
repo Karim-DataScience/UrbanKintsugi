@@ -8,6 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .cache import verify_with_cache
 from .grouping import group_images
 
 
@@ -75,12 +76,13 @@ def main() -> None:
     p.add_argument("--frames", type=Path, default=Path("data/frames"))
     p.add_argument("--pairs", type=Path, default=Path("data/retrieval/pairs.csv"))
     p.add_argument("--out", type=Path, default=Path("data/groups"))
+    p.add_argument("--cache", type=Path, default=Path("data/cache/verified.csv"))
     p.add_argument("--min-inliers", type=int, default=50)
     args = p.parse_args()
     with open(args.pairs, encoding="utf-8") as f:
         pairs = unique_pairs(csv.DictReader(f))
-    results = list(match_pairs(args.frames, pairs))
     verified = args.pairs.with_name("verified.csv")
+    results = verify_with_cache(args.frames, pairs, args.cache, verified, match_pairs)
     with open(verified, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["image_a", "image_b", "inliers"])

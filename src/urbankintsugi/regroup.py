@@ -9,6 +9,7 @@ import networkx as nx
 import numpy as np
 
 from .frames import read_image
+from .tracking import log_run, summarize
 
 LIGHTS = {
     "jour": "an aerial photo of a city in broad daylight",
@@ -76,6 +77,26 @@ def classify(paths, batch_size=32) -> dict[str, str]:
     return result
 
 
+def classify_with_cache(paths, cache: Path, classifier=classify) -> dict[str, str]:
+    """CLIP ne traite que les images nouvelles ou remplacées (nom et taille)."""
+    known = {}
+    if cache.is_file():
+        with open(cache, encoding="utf-8") as f:
+            known = {(r["image"], int(r["size"])): r["light"] for r in csv.DictReader(f)}
+    keys = {p: (p.name, p.stat().st_size) for p in paths}
+    todo = [p for p in paths if keys[p] not in known]
+    print(f"{len(paths) - len(todo)} images déjà classées, {len(todo)} à classer")
+    if todo:
+        found = classifier(todo)
+        known.update({keys[p]: found[p.name] for p in todo})
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        with open(cache, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["image", "size", "light"])
+            writer.writerows((*key, light) for key, light in known.items())
+    return {p.name: known[keys[p]] for p in paths}
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--frames", type=Path, default=Path("data/frames_import"))
@@ -84,6 +105,7 @@ def main() -> None:
     p.add_argument("--min-inliers", type=int, default=80)
     p.add_argument("--min-size", type=int, default=10)
     p.add_argument("--resolution", type=float, default=1.0, help="plus grand = groupes plus petits")
+    p.add_argument("--lights", type=Path, default=Path("data/cache/lights.csv"))
     args = p.parse_args()
     with open(args.verified, encoding="utf-8") as f:
         pairs = [(r["image_a"], r["image_b"], int(r["inliers"])) for r in csv.DictReader(f)]
@@ -94,7 +116,7 @@ def main() -> None:
         else:
             paths.append(path)
     print(f"{fades} fondus ou images voilées écartés")
-    lights = classify(paths)
+    lights = classify_with_cache(paths, args.lights)
     groups = build_groups(pairs, lights, args.min_inliers, args.min_size, args.resolution)
     shutil.rmtree(args.out, ignore_errors=True)
     args.out.mkdir(parents=True)
@@ -107,6 +129,10 @@ def main() -> None:
             page.append(f'<img src="{name}/{image}" width="240" title="{image}">')
         print(f"{name} : {len(group)}")
     (args.out / "groupes.html").write_text("".join(page), encoding="utf-8")
+    params = {"min_inliers": args.min_inliers, "min_size": args.min_size,
+              "resolution": args.resolution, "frames": str(args.frames)}
+    metrics = {**summarize(groups), "images": len(paths) + fades, "fondus": fades}
+    log_run(params, metrics, args.out / "groupes.html")
     print(f"Voir {args.out / 'groupes.html'}")
 
 
