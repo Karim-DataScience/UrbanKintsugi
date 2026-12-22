@@ -11,7 +11,7 @@ Regrouper par bâtiment des images issues de plusieurs vidéos, puis préparer l
 | Vérification géométrique (ALIKED, LightGlue) avec cache | fait |
 | Groupes par lumière (CLIP) et par lieu | fait |
 | Images denses d'un groupe pour Postshot | fait |
-| Suivi des essais (MLflow) | à faire |
+| Suivi des essais (MLflow) | fait |
 | Poses COLMAP et lancement automatique de Postshot | à faire |
 
 ## Utilisation
@@ -21,5 +21,6 @@ Regrouper par bâtiment des images issues de plusieurs vidéos, puis préparer l
     python -m urbankintsugi.verify
     python -m urbankintsugi.regroup
     python -m urbankintsugi.densify jour_06 --src CHEMIN_DES_ORIGINAUX
+    mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Les vidéos et les images ne sont jamais versionnées dans Git.

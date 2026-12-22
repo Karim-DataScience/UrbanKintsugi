@@ -1,4 +1,6 @@
 data/
+mlflow.db
+mlruns/
 __pycache__/
 *.egg-info/
 .venv/
