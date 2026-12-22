@@ -2,6 +2,7 @@
 import argparse
 import csv
 import shutil
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -37,14 +38,16 @@ def match_pairs(frames: Path, pairs):
     print(f"ALIKED + LightGlue sur {device}, {len(pairs)} paires")
     extractor = ALIKED(max_num_keypoints=2048).eval().to(device)
     matcher = LightGlue(features="aliked").eval().to(device)
-    cache = {}
+
+    @lru_cache(maxsize=1000)  # borne la mémoire GPU sur les grands lots
+    def features(name):
+        return extractor.extract(load_image(frames / name).to(device))
+
     with torch.inference_mode():
         for done, (a, b) in enumerate(pairs, 1):
-            for name in (a, b):
-                if name not in cache:
-                    cache[name] = extractor.extract(load_image(frames / name).to(device))
-            out = matcher({"image0": cache[a], "image1": cache[b]})
-            f0, f1, m = rbd(cache[a]), rbd(cache[b]), rbd(out)["matches"]
+            fa, fb = features(a), features(b)
+            out = matcher({"image0": fa, "image1": fb})
+            f0, f1, m = rbd(fa), rbd(fb), rbd(out)["matches"]
             pts0 = f0["keypoints"][m[:, 0]].cpu().numpy()
             pts1 = f1["keypoints"][m[:, 1]].cpu().numpy()
             yield a, b, count_inliers(pts0, pts1)
