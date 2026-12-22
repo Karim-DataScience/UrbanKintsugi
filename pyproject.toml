@@ -9,7 +9,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "opencv-python-headless", "networkx", "pyyaml"]
 
 [project.optional-dependencies]
-vpr = ["huggingface_hub", "safetensors", "pillow"]
+vpr = ["huggingface_hub", "safetensors", "pillow", "open_clip_torch"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]

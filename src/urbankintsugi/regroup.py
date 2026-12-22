@@ -1,0 +1,114 @@
+"""Regroupe sans refaire l'appariement : sépare jour/crépuscule/nuit et écarte les fondus."""
+import argparse
+import csv
+import shutil
+from pathlib import Path
+
+import cv2
+import networkx as nx
+import numpy as np
+
+from .frames import read_image
+
+LIGHTS = {
+    "jour": "an aerial photo of a city in broad daylight",
+    "crepuscule": "an aerial photo of a city at sunset or dusk, with an orange or purple sky",
+    "nuit": "an aerial photo of a city at night, dark sky and city lights",
+}
+
+
+def is_fade(image: np.ndarray, min_range=60) -> bool:
+    """Fondu de montage ou image voilée : presque aucun contraste."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    low, high = np.percentile(gray, [5, 95])
+    return bool(high - low < min_range)
+
+
+def build_groups(pairs, lights, min_inliers=80, min_size=10, resolution=1.0):
+    """Un graphe par type de lumière, découpé en communautés denses (un lieu chacune)."""
+    result = {}
+    for light in LIGHTS:
+        graph = nx.Graph()
+        graph.add_weighted_edges_from(
+            (a, b, n) for a, b, n in pairs
+            if n >= min_inliers and lights.get(a) == light and lights.get(b) == light)
+        if not graph:
+            continue
+        found = nx.community.louvain_communities(graph, resolution=resolution, seed=0)
+        groups = sorted((sorted(g) for g in found if len(g) >= min_size),
+                        key=lambda g: (-len(g), g[0]))
+        for number, group in enumerate(groups, 1):
+            result[f"{light}_{number:02d}"] = group
+    return result
+
+
+def classify(paths, batch_size=32) -> dict[str, str]:
+    import open_clip
+    import torch
+    from huggingface_hub import hf_hub_download
+    from PIL import Image
+    from safetensors.torch import load
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"CLIP sur {device}, {len(paths)} images")
+    model, _, preprocess = open_clip.create_model_and_transforms("ViT-B-32")
+    # Lecture complète en mémoire : la lecture mappée de safetensors plante sur certains Windows.
+    weights = Path(hf_hub_download("laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
+                                   "open_clip_model.safetensors"))
+    state = load(weights.read_bytes())
+    model.load_state_dict({k: v for k, v in state.items() if k in model.state_dict()})
+    model = model.eval().to(device)
+    names = list(LIGHTS)
+    result = {}
+    with torch.inference_mode():
+        tokens = open_clip.get_tokenizer("ViT-B-32")(list(LIGHTS.values())).to(device)
+        text = model.encode_text(tokens)
+        text /= text.norm(dim=-1, keepdim=True)
+        for start in range(0, len(paths), batch_size):
+            batch = paths[start:start + batch_size]
+            images = []
+            for path in batch:
+                with Image.open(path) as image:
+                    images.append(preprocess(image.convert("RGB")))
+            features = model.encode_image(torch.stack(images).to(device))
+            best = (features @ text.T).argmax(dim=-1).tolist()
+            result.update({p.name: names[i] for p, i in zip(batch, best)})
+    return result
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--frames", type=Path, default=Path("data/frames_import"))
+    p.add_argument("--verified", type=Path, default=Path("data/retrieval_import/verified.csv"))
+    p.add_argument("--out", type=Path, default=Path("data/groups_light"))
+    p.add_argument("--min-inliers", type=int, default=80)
+    p.add_argument("--min-size", type=int, default=10)
+    p.add_argument("--resolution", type=float, default=1.0, help="plus grand = groupes plus petits")
+    args = p.parse_args()
+    with open(args.verified, encoding="utf-8") as f:
+        pairs = [(r["image_a"], r["image_b"], int(r["inliers"])) for r in csv.DictReader(f)]
+    paths, fades = [], 0
+    for path in sorted(args.frames.glob("*.jpg")):
+        if is_fade(read_image(path)):
+            fades += 1
+        else:
+            paths.append(path)
+    print(f"{fades} fondus ou images voilées écartés")
+    lights = classify(paths)
+    groups = build_groups(pairs, lights, args.min_inliers, args.min_size, args.resolution)
+    shutil.rmtree(args.out, ignore_errors=True)
+    args.out.mkdir(parents=True)
+    page = ['<meta charset="utf-8"><body>']
+    for name, group in groups.items():
+        (args.out / name).mkdir()
+        page.append(f"<h2>{name} : {len(group)} images</h2>")
+        for image in group:
+            shutil.copy2(args.frames / image, args.out / name / image)
+            page.append(f'<img src="{name}/{image}" width="240" title="{image}">')
+        print(f"{name} : {len(group)}")
+    (args.out / "groupes.html").write_text("".join(page), encoding="utf-8")
+    print(f"Voir {args.out / 'groupes.html'}")
+
+
+if __name__ == "__main__":
+    main()
