@@ -30,10 +30,15 @@ def _import_window(window, target: Path, max_side: int, min_sharpness: float) ->
     return True
 
 
+def list_images(src: Path) -> list[Path]:
+    """Images d'un dossier dans l'ordre numérique (0009 avant 10000)."""
+    return sorted((p for p in src.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}),
+                  key=lambda p: (len(p.stem), p.stem))
+
+
 def import_frames(src: Path, out: Path, prefix: str, step=4, max_side=1600,
                   min_sharpness=60.0) -> int:
-    images = sorted((p for p in src.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}),
-                    key=lambda p: (len(p.stem), p.stem))
+    images = list_images(src)
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(images[i:i + step], out / f"{prefix}_{n:06d}.jpg")
             for n, i in enumerate(range(0, len(images), step))]
