@@ -23,6 +23,10 @@ Regrouper par bâtiment des images issues de plusieurs vidéos, puis préparer l
     python -m urbankintsugi.regroup
     python -m urbankintsugi.densify jour_06 --src CHEMIN_DES_ORIGINAUX
     python -m urbankintsugi.poses data/groups_light/jour_06
+
+Densification et poses en une commande :
+
+    python -m urbankintsugi.pipeline jour_06 --src CHEMIN_DES_ORIGINAUX --match voisins
     mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Les vidéos et les images ne sont jamais versionnées dans Git.

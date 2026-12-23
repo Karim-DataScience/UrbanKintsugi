@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from urbankintsugi.poses import reconstruct, verdict
+from urbankintsugi.poses import neighbour_pairs, reconstruct, verdict
 
 
 def render_views(folder, count=6):
@@ -43,3 +43,21 @@ def test_reconstruction_of_a_synthetic_scene(tmp_path):
 def test_verdict():
     assert "densifier" in verdict({"images_alignees": 17, "taux_alignement": 1.0})
     assert "faible" in verdict({"images_alignees": 40, "taux_alignement": 0.4})
+
+
+def test_neighbour_pairs_keep_order_and_link_distant_images():
+    names = [f"video02_{i}.jpg" for i in range(9990, 10030)]
+    pairs = neighbour_pairs(names, window=2, anchor_every=10)
+    assert ("video02_9999.jpg", "video02_10000.jpg") in pairs
+    assert ("video02_9990.jpg", "video02_10029.jpg") in pairs
+    assert len(pairs) == len(set(pairs)) < len(names) * (len(names) - 1) // 2
+
+
+def test_reconstruction_with_neighbour_matching(tmp_path):
+    pytest.importorskip("pycolmap")
+    images = tmp_path / "images"
+    images.mkdir()
+    render_views(images)
+    metrics = reconstruct(images, tmp_path / "out", match="voisins")
+    assert metrics["images_alignees"] >= 5
+    assert (tmp_path / "out" / "pairs.txt").is_file()
