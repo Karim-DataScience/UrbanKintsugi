@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 
 from urbankintsugi.verify import count_inliers, export_groups, unique_pairs
@@ -28,3 +29,12 @@ def test_export_groups(tmp_path):
     (tmp_path / "frames" / "a.jpg").write_bytes(b"x")
     export_groups([["a.jpg"]], tmp_path / "frames", tmp_path / "groups")
     assert (tmp_path / "groups" / "groupe_01" / "a.jpg").exists()
+
+
+def test_degenerate_pair_counts_as_no_match(monkeypatch):
+    def fail(*args):
+        raise cv2.error("!model.empty()")
+
+    monkeypatch.setattr(cv2, "findFundamentalMat", fail)
+    pts = np.random.default_rng(0).uniform(0, 500, (50, 2)).astype(np.float32)
+    assert count_inliers(pts, pts + 10) == 0

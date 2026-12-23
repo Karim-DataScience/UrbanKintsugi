@@ -26,7 +26,10 @@ def count_inliers(pts0, pts1, min_shift=2.0) -> int:
     pts0, pts1 = pts0[moved], pts1[moved]
     if len(pts0) < 8:
         return 0
-    _, mask = cv2.findFundamentalMat(pts0, pts1, cv2.USAC_MAGSAC, 1.5, 0.999, 10000)
+    try:
+        _, mask = cv2.findFundamentalMat(pts0, pts1, cv2.USAC_MAGSAC, 1.5, 0.999, 10000)
+    except cv2.error:  # paire dégénérée : OpenCV ne trouve aucun modèle
+        return 0
     return 0 if mask is None else int(mask.sum())
 
 
