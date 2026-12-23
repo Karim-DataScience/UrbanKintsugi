@@ -12,6 +12,9 @@ def densify(group: Path, src: Path, out: Path, prefix: str, step=10, every=2) ->
     originals = list_images(src)
     pattern = re.compile(re.escape(prefix) + r"_(\d+)\.jpg")
     out.mkdir(parents=True, exist_ok=True)
+    # dossier généré : les images d'un essai précédent fausseraient le score des poses
+    for old in out.glob("*.jpg"):
+        old.unlink()
     count = 0
     for image in sorted(group.iterdir()):
         match = pattern.fullmatch(image.name)
