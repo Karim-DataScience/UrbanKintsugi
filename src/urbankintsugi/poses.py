@@ -6,7 +6,7 @@ from pathlib import Path
 from .tracking import log_run
 
 
-def reconstruct(images: Path, out: Path) -> dict[str, float]:
+def reconstruct(images: Path, out: Path, threads=8, max_size=1600) -> dict[str, float]:
     """Écrit out/images et out/sparse/0 (format COLMAP) ; retourne les mesures."""
     import pycolmap
 
@@ -18,7 +18,11 @@ def reconstruct(images: Path, out: Path) -> dict[str, float]:
     for path in files:
         shutil.copy2(path, out / "images" / path.name)
     database = out / "database.db"
-    pycolmap.extract_features(database, out / "images")
+    # sans limite, COLMAP traite une image par cœur en pleine taille et sature la mémoire
+    options = pycolmap.FeatureExtractionOptions()
+    options.num_threads = threads
+    options.max_image_size = max_size
+    pycolmap.extract_features(database, out / "images", extraction_options=options)
     pycolmap.match_exhaustive(database)
     (out / "models").mkdir()
     models = pycolmap.incremental_mapping(database, out / "images", out / "models")
@@ -49,10 +53,12 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("images", type=Path, nargs="+", help="un ou plusieurs dossiers d'images")
     p.add_argument("--out", type=Path, default=Path("data/poses"))
+    p.add_argument("--threads", type=int, default=8, help="images traitées en parallèle")
+    p.add_argument("--max-size", type=int, default=1600, help="taille d'image pour l'extraction")
     args = p.parse_args()
     for folder in args.images:
         out = args.out / folder.name
-        metrics = reconstruct(folder, out)
+        metrics = reconstruct(folder, out, args.threads, args.max_size)
         print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
               f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px")
         print(f"  {verdict(metrics)}")
