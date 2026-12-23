@@ -1,12 +1,34 @@
 """Poses caméra d'un groupe avec COLMAP, et score d'alignement."""
 import argparse
+import re
 import shutil
+import time
 from pathlib import Path
 
 from .tracking import log_run
 
 
-def reconstruct(images: Path, out: Path, threads=8, max_size=1600) -> dict[str, float]:
+def natural_key(name: str) -> list:
+    """video02_2000 avant video02_10000."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)]
+
+
+def neighbour_pairs(names: list[str], window=10, anchor_every=5) -> list[tuple[str, str]]:
+    """Voisines dans le temps, plus des images repères comparées à toutes les autres.
+
+    Les repères relient des passages éloignés ou des vidéos différentes.
+    """
+    names = sorted(names, key=natural_key)
+    pairs = set()
+    for i in range(len(names)):
+        pairs.update((i, j) for j in range(i + 1, min(i + window + 1, len(names))))
+    for anchor in range(0, len(names), anchor_every):
+        pairs.update((min(anchor, j), max(anchor, j)) for j in range(len(names)) if j != anchor)
+    return [(names[i], names[j]) for i, j in sorted(pairs)]
+
+
+def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
+                match="toutes") -> dict[str, float]:
     """Écrit out/images et out/sparse/0 (format COLMAP) ; retourne les mesures."""
     import pycolmap
 
@@ -23,7 +45,14 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600) -> dict[str, 
     options.num_threads = threads
     options.max_image_size = max_size
     pycolmap.extract_features(database, out / "images", extraction_options=options)
-    pycolmap.match_exhaustive(database)
+    if match == "voisins":
+        pairs = neighbour_pairs([path.name for path in files])
+        (out / "pairs.txt").write_text("".join(f"{a} {b}\n" for a, b in pairs), encoding="utf-8")
+        pairing = pycolmap.ImportedPairingOptions()
+        pairing.match_list_path = out / "pairs.txt"
+        pycolmap.match_image_pairs(database, pairing_options=pairing)
+    else:
+        pycolmap.match_exhaustive(database)
     (out / "models").mkdir()
     models = pycolmap.incremental_mapping(database, out / "images", out / "models")
     metrics = {"images": len(files), "images_alignees": 0, "taux_alignement": 0.0,
@@ -49,20 +78,32 @@ def verdict(metrics: dict) -> str:
     return "alignement faible : groupe à revoir"
 
 
+def add_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--threads", type=int, default=8, help="images traitées en parallèle")
+    p.add_argument("--max-size", type=int, default=1600, help="taille d'image pour l'extraction")
+    p.add_argument("--match", choices=["toutes", "voisins"], default="toutes",
+                   help="voisins : moins de paires comparées, plus rapide")
+
+
+def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
+    start = time.perf_counter()
+    metrics = reconstruct(folder, out, args.threads, args.max_size, args.match)
+    metrics["duree_min"] = (time.perf_counter() - start) / 60
+    print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
+          f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
+          f"{metrics['duree_min']:.1f} min")
+    print(f"  {verdict(metrics)}")
+    log_run({"groupe": folder.name, "match": args.match}, metrics, experiment="poses")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("images", type=Path, nargs="+", help="un ou plusieurs dossiers d'images")
     p.add_argument("--out", type=Path, default=Path("data/poses"))
-    p.add_argument("--threads", type=int, default=8, help="images traitées en parallèle")
-    p.add_argument("--max-size", type=int, default=1600, help="taille d'image pour l'extraction")
+    add_options(p)
     args = p.parse_args()
     for folder in args.images:
-        out = args.out / folder.name
-        metrics = reconstruct(folder, out, args.threads, args.max_size)
-        print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
-              f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px")
-        print(f"  {verdict(metrics)}")
-        log_run({"groupe": folder.name}, metrics, experiment="poses")
+        run(folder, args.out / folder.name, args)
 
 
 if __name__ == "__main__":
