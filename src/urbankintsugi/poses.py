@@ -5,6 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
+from .clean import find_outliers, read_images
 from .tracking import log_run
 
 
@@ -65,12 +66,17 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
     metrics.update(images_alignees=best.num_reg_images(),
                    taux_alignement=best.num_reg_images() / len(files),
                    points_3d=best.num_points3D(),
-                   erreur_reprojection=best.compute_mean_reprojection_error())
+                   erreur_reprojection=best.compute_mean_reprojection_error(),
+                   cameras_aberrantes=len(find_outliers(read_images(
+                       out / "sparse" / "0" / "images.txt"))[0]))
     return metrics
 
 
 def verdict(metrics: dict) -> str:
     """Repère indicatif, à ajuster avec les rendus obtenus."""
+    if metrics.get("cameras_aberrantes"):
+        return (f"géométrie suspecte : {metrics['cameras_aberrantes']} caméras très éloignées, "
+                "lancer urbankintsugi.clean")
     if metrics["images_alignees"] >= 30 and metrics["taux_alignement"] >= 0.8:
         return "bon candidat pour l'entraînement"
     if metrics["taux_alignement"] >= 0.8:
