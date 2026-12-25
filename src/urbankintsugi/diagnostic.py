@@ -24,6 +24,19 @@ def links(images) -> tuple[dict, dict, dict]:
     return counts, points, shared
 
 
+def weak_videos(images, threshold=0.10) -> list[str]:
+    """Vidéos dont trop peu de points sont vus aussi par une autre vidéo."""
+    _, points, _ = links(images)
+    if len(points) < 2:
+        return []
+    weak = []
+    for video, own in points.items():
+        others = set().union(*(s for v, s in points.items() if v != video))
+        if len(own & others) < threshold * len(own):
+            weak.append(video)
+    return sorted(weak)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("model", type=Path, help="par exemple data/poses_multi/atlantis_uniques")

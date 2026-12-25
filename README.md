@@ -14,7 +14,7 @@ flowchart LR
     E --> F[Doublons<br/>écartés]
     F --> G[Poses<br/>COLMAP]
     G --> H[Nettoyage<br/>des caméras aberrantes]
-    H --> I[Entraînement<br/>Postshot, à la main]
+    H --> I[Entraînement<br/>Brush ou Postshot]
 ```
 
 ## Premiers résultats
@@ -59,6 +59,25 @@ Puis :
 
 Le dossier à ouvrir dans Postshot est le modèle (`images` et `sparse`).
 
+`--mapper global` est plus rapide mais a produit un mauvais rendu sur un essai à 4 vidéos.
+`python -m urbankintsugi.diagnostic data\poses_multi\mon_site_uniques` montre quelles vidéos
+sont mal reliées aux autres.
+
+### Entraînement automatique avec Brush
+
+Installer une fois [Brush](https://github.com/ArthurBrussee/brush) 0.3.0 (Windows) :
+
+    New-Item -ItemType Directory tools\brush -Force
+    Invoke-WebRequest https://github.com/ArthurBrussee/brush/releases/download/v0.3.0/brush-app-x86_64-pc-windows-msvc.zip -OutFile tools\brush.zip
+    Expand-Archive tools\brush.zip -DestinationPath tools\brush -Force
+
+Puis :
+
+    python -m urbankintsugi.train data\poses_multi\mon_modele
+
+Le fichier `.ply` est écrit dans `data\splats`. Le PSNR et le SSIM sont mesurés sur une image
+sur huit, mise de côté, et enregistrés dans MLflow.
+
 Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_frames`,
 `densify` et `pipeline` (voir `--help`). Suivi des essais :
 
@@ -72,7 +91,7 @@ Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_
 | Construction de l'image Docker (extraction seule) en CI | en place |
 | Suivi des essais (MLflow) | en place |
 | Versionnement des données (DVC) | ébauche, jamais exécutée |
-| Entraînement automatique avec un moteur open source | à faire |
+| Entraînement automatique avec Brush (open source) | première version |
 | Déploiement continu et entraînement continu | à faire |
 
 ## Limites connues

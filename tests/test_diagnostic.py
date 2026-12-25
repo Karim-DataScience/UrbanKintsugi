@@ -1,4 +1,5 @@
-from urbankintsugi.diagnostic import links, video_of
+from urbankintsugi.diagnostic import links, video_of, weak_videos
+from urbankintsugi.poses import verdict
 
 
 def image(name, *points):
@@ -16,3 +17,14 @@ def test_links_between_videos():
     assert points["dubai_02"] == {"1", "2", "3"}
     assert shared[("dubai_02", "dubai_05")] == 2
     assert shared[("dubai_05", "dubai_07")] == 0
+
+
+def test_weakly_linked_video_is_reported():
+    core = [str(i) for i in range(20)]
+    images = [image("a_000001.jpg", *core), image("b_000001.jpg", *core),
+              image("c_000001.jpg", "0", *[str(i) for i in range(100, 130)])]
+
+    assert weak_videos(images) == ["c"]
+    assert weak_videos(images[:1]) == []
+    message = verdict({"images_alignees": 40, "taux_alignement": 1.0, "videos_mal_reliees": ["c"]})
+    assert "mal reliées" in message and "c" in message

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from .clean import find_outliers, read_images
+from .diagnostic import weak_videos
 from .tracking import log_run
 
 
@@ -68,12 +69,15 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
     best = max(models.values(), key=lambda m: m.num_reg_images())
     (out / "sparse" / "0").mkdir(parents=True)
     best.write_text(out / "sparse" / "0")
+    # les modèles intermédiaires pourraient être lus à la place de sparse/0 par un autre outil
+    shutil.rmtree(out / "models")
+    written = read_images(out / "sparse" / "0" / "images.txt")
     metrics.update(images_alignees=best.num_reg_images(),
                    taux_alignement=best.num_reg_images() / len(files),
                    points_3d=best.num_points3D(),
                    erreur_reprojection=best.compute_mean_reprojection_error(),
-                   cameras_aberrantes=len(find_outliers(read_images(
-                       out / "sparse" / "0" / "images.txt"))[0]))
+                   cameras_aberrantes=len(find_outliers(written)[0]),
+                   videos_mal_reliees=weak_videos(written))
     return metrics
 
 
@@ -82,6 +86,9 @@ def verdict(metrics: dict) -> str:
     if metrics.get("cameras_aberrantes"):
         return (f"géométrie suspecte : {metrics['cameras_aberrantes']} caméras très éloignées, "
                 "lancer urbankintsugi.clean")
+    if metrics.get("videos_mal_reliees"):
+        return ("vidéos mal reliées aux autres : "
+                f"{', '.join(metrics['videos_mal_reliees'])}, vérifier le rendu")
     if metrics["images_alignees"] >= 30 and metrics["taux_alignement"] >= 0.8:
         return "bon candidat pour l'entraînement"
     if metrics["taux_alignement"] >= 0.8:
@@ -106,6 +113,7 @@ def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
           f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
           f"{metrics['duree_min']:.1f} min")
     print(f"  {verdict(metrics)}")
+    metrics["videos_mal_reliees"] = len(metrics.get("videos_mal_reliees", []))
     log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper}, metrics,
             experiment="poses")
 
