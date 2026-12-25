@@ -61,3 +61,13 @@ def test_reconstruction_with_neighbour_matching(tmp_path):
     metrics = reconstruct(images, tmp_path / "out", match="voisins")
     assert metrics["images_alignees"] >= 5
     assert (tmp_path / "out" / "pairs.txt").is_file()
+
+
+def test_reconstruction_with_global_mapper(tmp_path):
+    pytest.importorskip("pycolmap")
+    images = tmp_path / "images"
+    images.mkdir()
+    render_views(images)
+    metrics = reconstruct(images, tmp_path / "out", mapper="global")
+    assert metrics["images_alignees"] >= 5
+    assert (tmp_path / "out" / "sparse" / "0" / "images.txt").is_file()
