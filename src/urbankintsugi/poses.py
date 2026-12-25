@@ -29,7 +29,7 @@ def neighbour_pairs(names: list[str], window=10, anchor_every=5) -> list[tuple[s
 
 
 def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
-                match="toutes") -> dict[str, float]:
+                match="toutes", mapper="incremental") -> dict[str, float]:
     """Écrit out/images et out/sparse/0 (format COLMAP) ; retourne les mesures."""
     import pycolmap
 
@@ -55,7 +55,12 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
     else:
         pycolmap.match_exhaustive(database)
     (out / "models").mkdir()
-    models = pycolmap.incremental_mapping(database, out / "images", out / "models")
+    if mapper == "global":
+        # estime les focales à partir des paires avant de placer toutes les caméras d'un coup
+        pycolmap.calibrate_view_graph(database)
+        models = pycolmap.global_mapping(database, out / "images", out / "models")
+    else:
+        models = pycolmap.incremental_mapping(database, out / "images", out / "models")
     metrics = {"images": len(files), "images_alignees": 0, "taux_alignement": 0.0,
                "points_3d": 0, "erreur_reprojection": 0.0, "modeles": len(models)}
     if not models:
@@ -89,17 +94,20 @@ def add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-size", type=int, default=1600, help="taille d'image pour l'extraction")
     p.add_argument("--match", choices=["toutes", "voisins"], default="toutes",
                    help="voisins : moins de paires comparées, plus rapide")
+    p.add_argument("--mapper", choices=["incremental", "global"], default="incremental",
+                   help="global : place les caméras d'un coup, plus rapide, à comparer")
 
 
 def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
     start = time.perf_counter()
-    metrics = reconstruct(folder, out, args.threads, args.max_size, args.match)
+    metrics = reconstruct(folder, out, args.threads, args.max_size, args.match, args.mapper)
     metrics["duree_min"] = (time.perf_counter() - start) / 60
     print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
           f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
           f"{metrics['duree_min']:.1f} min")
     print(f"  {verdict(metrics)}")
-    log_run({"groupe": folder.name, "match": args.match}, metrics, experiment="poses")
+    log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper}, metrics,
+            experiment="poses")
 
 
 def main() -> None:
@@ -109,7 +117,8 @@ def main() -> None:
     add_options(p)
     args = p.parse_args()
     for folder in args.images:
-        run(folder, args.out / folder.name, args)
+        suffix = "_global" if args.mapper == "global" else ""
+        run(folder, args.out / (folder.name + suffix), args)
 
 
 if __name__ == "__main__":
