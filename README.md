@@ -51,6 +51,10 @@ En une seule commande (réunion des groupes, doublons, poses, nettoyage si néce
 
 Avec `--retirer-mal-reliees`, le calcul est refait sans les vidéos mal reliées aux autres.
 
+Le placement des caméras n'est pas stable : les mêmes images peuvent donner un bon modèle puis un
+mauvais. `--essais 3` refait cette étape trois fois et garde le modèle qui a le plus de caméras
+bien placées.
+
 Les mêmes étapes à la main : réunir dans un dossier les groupes qui montrent le même bâtiment (les noms changent à chaque
 jeu de données) :
 
