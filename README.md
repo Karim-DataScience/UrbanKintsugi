@@ -127,6 +127,8 @@ Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_
 | Publication de l'image Docker à chaque version | en place, pas encore essayée |
 | Entraînement continu | à faire |
 
+Les pistes pour la suite sont dans [l'état de l'art](docs/etat_de_l_art.md).
+
 ## Limites connues
 
 - La 3D ne couvre que ce qui a été filmé : les faces jamais vues restent vides ou floues.
