@@ -105,7 +105,7 @@ def add_options(p: argparse.ArgumentParser) -> None:
                    help="global : place les caméras d'un coup, plus rapide, à comparer")
 
 
-def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
+def run(folder: Path, out: Path, args: argparse.Namespace) -> dict:
     start = time.perf_counter()
     metrics = reconstruct(folder, out, args.threads, args.max_size, args.match, args.mapper)
     metrics["duree_min"] = (time.perf_counter() - start) / 60
@@ -113,9 +113,10 @@ def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
           f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
           f"{metrics['duree_min']:.1f} min")
     print(f"  {verdict(metrics)}")
-    metrics["videos_mal_reliees"] = len(metrics.get("videos_mal_reliees", []))
-    log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper}, metrics,
+    logged = {**metrics, "videos_mal_reliees": len(metrics.get("videos_mal_reliees", []))}
+    log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper}, logged,
             experiment="poses")
+    return metrics
 
 
 def main() -> None:

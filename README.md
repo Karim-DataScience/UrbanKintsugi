@@ -45,7 +45,13 @@ dans `data/raw`, puis (commandes PowerShell) :
     python -m urbankintsugi.verify
     python -m urbankintsugi.regroup --frames data\frames --verified data\retrieval\verified.csv --out data\groups_multi
 
-Réunir dans un dossier les groupes qui montrent le même bâtiment (les noms changent à chaque
+En une seule commande (réunion des groupes, doublons, poses, nettoyage si nécessaire) :
+
+    python -m urbankintsugi.site mon_site jour_01 jour_02
+
+Avec `--retirer-mal-reliees`, le calcul est refait sans les vidéos mal reliées aux autres.
+
+Les mêmes étapes à la main : réunir dans un dossier les groupes qui montrent le même bâtiment (les noms changent à chaque
 jeu de données) :
 
     New-Item -ItemType Directory data\sites\mon_site -Force
