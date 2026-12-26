@@ -1,4 +1,6 @@
 data/
+tools/
+target/
 mlflow.db
 mlruns/
 __pycache__/

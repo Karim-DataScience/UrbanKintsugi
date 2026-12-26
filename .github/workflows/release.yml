@@ -1,0 +1,22 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Construire et publier l'image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build -t "$image:$GITHUB_REF_NAME" -t "$image:latest" .
+          docker push --all-tags "$image"

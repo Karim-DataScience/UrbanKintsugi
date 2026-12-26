@@ -14,19 +14,41 @@ flowchart LR
     E --> F[Doublons<br/>écartés]
     F --> G[Poses<br/>COLMAP]
     G --> H[Nettoyage<br/>des caméras aberrantes]
-    H --> I[Entraînement<br/>Postshot, à la main]
+    H --> I[Entraînement<br/>Brush ou Postshot]
 ```
 
-## Premiers résultats
+## Résultats
 
-| Essai | Images alignées | Points 3D | Erreur |
-|---|---|---|---|
-| Atlantis The Palm, un groupe, 5 vidéos | 106 / 122 | 73 985 | 0,37 px |
-| Atlantis The Palm, 4 groupes réunis | 198 / 210 | 71 202 | 0,37 px |
+Rendus entraînés avec [Brush](https://github.com/ArthurBrussee/brush) sur une RTX 5070 Ti portable
+(12 Go). PSNR et SSIM sont mesurés sur une image sur huit, mise de côté.
 
-Sur le second essai, 19 caméras étaient placées très loin de la scène et abîmaient le rendu.
-Après nettoyage (179 images, 57 929 points), le rendu Postshot est nettement meilleur.
-Un bon taux d'alignement et une faible erreur ne garantissent donc pas un bon rendu.
+### Atlantis The Palm
+
+![Atlantis The Palm](docs/images/atlantis.jpg)
+
+### Downtown Dubai
+
+![Downtown Dubai et Burj Khalifa](docs/images/downtown.jpg)
+
+| Scène | Images | Vidéos | PSNR | SSIM | Splats | Entraînement |
+|---|---|---|---|---|---|---|
+| Atlantis The Palm | 179 | `dubai_02`, `dubai_10` | 23,05 | 0,831 | 0,47 M | 17,8 min |
+| Downtown Dubai | 106 | `dubai_02`, `dubai_05`, `dubai_11` | 27,28 | 0,872 | 1,33 M | 33,1 min |
+
+Les images mises de côté sont proches des trajectoires filmées : ces mesures ne disent rien des
+angles jamais filmés, et ne se comparent pas d'une scène à l'autre.
+
+### Ce que les essais ont montré
+
+- **Les vidéos se complètent pour Atlantis**, dont les deux sources partagent des milliers de points 3D.
+- **Pas pour Downtown** : les trois vidéos sont à peine reliées (au plus 3,2 % de points communs),
+  le rendu repose surtout sur `dubai_02`.
+- **Un bon taux d'alignement et une faible erreur ne garantissent pas un bon rendu** : 19 caméras
+  mal placées avaient ruiné un modèle à 0,37 px d'erreur.
+- **Le placement des caméras n'est pas stable** : sur les mêmes correspondances, trois essais ont
+  donné 108, 63 et 65 caméras bien placées.
+- **Retirer les quasi-doublons** a fait passer un calcul de poses d'environ 86 à 26 minutes
+  (de 210 à 137 images).
 
 ## Installation
 
@@ -45,8 +67,18 @@ dans `data/raw`, puis (commandes PowerShell) :
     python -m urbankintsugi.verify
     python -m urbankintsugi.regroup --frames data\frames --verified data\retrieval\verified.csv --out data\groups_multi
 
-Réunir dans un dossier les groupes qui montrent le même bâtiment (les noms changent à chaque
-jeu de données) :
+En une seule commande (réunion des groupes, doublons, poses, nettoyage si nécessaire) :
+
+    python -m urbankintsugi.site mon_site jour_01 jour_02
+
+Avec `--retirer-mal-reliees`, le calcul est refait sans les vidéos mal reliées aux autres.
+
+Le placement des caméras n'est pas stable : les mêmes images peuvent donner un bon modèle puis un
+mauvais. `--essais 3` refait cette étape trois fois et garde le modèle qui a le plus de caméras
+bien placées.
+
+Les mêmes étapes à la main : réunir dans un dossier les groupes
+qui montrent le même bâtiment (les noms changent à chaque jeu de données) :
 
     New-Item -ItemType Directory data\sites\mon_site -Force
     foreach ($g in "jour_01", "jour_02") { Copy-Item "data\groups_multi\$g\*.jpg" data\sites\mon_site }
@@ -58,6 +90,25 @@ Puis :
     python -m urbankintsugi.clean data\poses_multi\mon_site_uniques   # si "géométrie suspecte"
 
 Le dossier à ouvrir dans Postshot est le modèle (`images` et `sparse`).
+
+`--mapper global` est plus rapide mais a produit un mauvais rendu sur un essai à 4 vidéos.
+`python -m urbankintsugi.diagnostic data\poses_multi\mon_site_uniques` montre quelles vidéos
+sont mal reliées aux autres.
+
+### Entraînement automatique avec Brush
+
+Installer une fois [Brush](https://github.com/ArthurBrussee/brush) 0.3.0 (Windows) :
+
+    New-Item -ItemType Directory tools\brush -Force
+    Invoke-WebRequest https://github.com/ArthurBrussee/brush/releases/download/v0.3.0/brush-app-x86_64-pc-windows-msvc.zip -OutFile tools\brush.zip
+    Expand-Archive tools\brush.zip -DestinationPath tools\brush -Force
+
+Puis :
+
+    python -m urbankintsugi.train data\poses_multi\mon_modele
+
+Le fichier `.ply` est écrit dans `data\splats`. Le PSNR et le SSIM sont mesurés sur une image
+sur huit, mise de côté, et enregistrés dans MLflow.
 
 Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_frames`,
 `densify` et `pipeline` (voir `--help`). Suivi des essais :
@@ -72,8 +123,9 @@ Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_
 | Construction de l'image Docker (extraction seule) en CI | en place |
 | Suivi des essais (MLflow) | en place |
 | Versionnement des données (DVC) | ébauche, jamais exécutée |
-| Entraînement automatique avec un moteur open source | à faire |
-| Déploiement continu et entraînement continu | à faire |
+| Entraînement automatique avec Brush (open source) | première version |
+| Publication de l'image Docker à chaque version | en place, pas encore essayée |
+| Entraînement continu | à faire |
 
 ## Limites connues
 
@@ -88,3 +140,17 @@ Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_
 Les vidéos et les images ne sont jamais versionnées dans Git. Chaque source doit être notée
 dans `sources.yaml` avec son auteur et sa licence, à vérifier avant toute publication
 d'un rendu.
+
+## Intégration et livraison
+
+- `ci.yml` : lint, tests et construction de l'image Docker à chaque push et pull request.
+- `release.yml` : publie l'image Docker sur GitHub Container Registry pour chaque tag `v*`.
+
+## Sources des images
+
+| Vidéo | Auteur | Lien | Licence |
+|---|---|---|---|
+| `dubai_02` | à compléter | à compléter | à vérifier |
+| `dubai_05` | à compléter | à compléter | à vérifier |
+| `dubai_10` | à compléter | à compléter | à vérifier |
+| `dubai_11` | à compléter | à compléter | à vérifier |

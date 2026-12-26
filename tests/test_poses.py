@@ -71,3 +71,14 @@ def test_reconstruction_with_global_mapper(tmp_path):
     metrics = reconstruct(images, tmp_path / "out", mapper="global")
     assert metrics["images_alignees"] >= 5
     assert (tmp_path / "out" / "sparse" / "0" / "images.txt").is_file()
+
+
+def test_several_attempts_keep_one_model(tmp_path, capsys):
+    pytest.importorskip("pycolmap")
+    images = tmp_path / "images"
+    images.mkdir()
+    render_views(images)
+    metrics = reconstruct(images, tmp_path / "out", essais=2)
+    assert metrics["images_alignees"] >= 5
+    assert "essai 2/2" in capsys.readouterr().out
+    assert not (tmp_path / "out" / "models").exists()

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from .clean import find_outliers, read_images
+from .diagnostic import weak_videos
 from .tracking import log_run
 
 
@@ -28,8 +29,16 @@ def neighbour_pairs(names: list[str], window=10, anchor_every=5) -> list[tuple[s
     return [(names[i], names[j]) for i, j in sorted(pairs)]
 
 
+def healthy_cameras(model, folder: Path) -> int:
+    """Caméras alignées qui ne sont pas très loin du reste de la scène."""
+    folder = folder / "text"
+    folder.mkdir()
+    model.write_text(folder)
+    return model.num_reg_images() - len(find_outliers(read_images(folder / "images.txt"))[0])
+
+
 def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
-                match="toutes", mapper="incremental") -> dict[str, float]:
+                match="toutes", mapper="incremental", essais=1) -> dict[str, float]:
     """Écrit out/images et out/sparse/0 (format COLMAP) ; retourne les mesures."""
     import pycolmap
 
@@ -54,26 +63,43 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
         pycolmap.match_image_pairs(database, pairing_options=pairing)
     else:
         pycolmap.match_exhaustive(database)
-    (out / "models").mkdir()
-    if mapper == "global":
-        # estime les focales à partir des paires avant de placer toutes les caméras d'un coup
-        pycolmap.calibrate_view_graph(database)
-        models = pycolmap.global_mapping(database, out / "images", out / "models")
-    else:
-        models = pycolmap.incremental_mapping(database, out / "images", out / "models")
+    models = []
+    for attempt in range(essais):
+        target = out / "models" / str(attempt)
+        target.mkdir(parents=True)
+        if mapper == "global":
+            # estime les focales à partir des paires avant de placer toutes les caméras d'un coup
+            pycolmap.calibrate_view_graph(database)
+            found = pycolmap.global_mapping(database, out / "images", target)
+        else:
+            settings = pycolmap.IncrementalPipelineOptions()
+            if essais > 1:
+                settings.random_seed = attempt
+            found = pycolmap.incremental_mapping(database, out / "images", target,
+                                                 options=settings)
+        if found:
+            candidate = max(found.values(), key=lambda m: m.num_reg_images())
+            healthy = healthy_cameras(candidate, target)
+            if essais > 1:
+                print(f"essai {attempt + 1}/{essais} : {candidate.num_reg_images()} alignées, "
+                      f"{healthy} bien placées", flush=True)
+            models.append((healthy, candidate.num_reg_images(), attempt, candidate, len(found)))
     metrics = {"images": len(files), "images_alignees": 0, "taux_alignement": 0.0,
-               "points_3d": 0, "erreur_reprojection": 0.0, "modeles": len(models)}
+               "points_3d": 0, "erreur_reprojection": 0.0, "modeles": 0}
     if not models:
         return metrics
-    best = max(models.values(), key=lambda m: m.num_reg_images())
+    best, metrics["modeles"] = max(models, key=lambda m: m[:2])[3:]
     (out / "sparse" / "0").mkdir(parents=True)
     best.write_text(out / "sparse" / "0")
+    # les modèles intermédiaires pourraient être lus à la place de sparse/0 par un autre outil
+    shutil.rmtree(out / "models")
+    written = read_images(out / "sparse" / "0" / "images.txt")
     metrics.update(images_alignees=best.num_reg_images(),
                    taux_alignement=best.num_reg_images() / len(files),
                    points_3d=best.num_points3D(),
                    erreur_reprojection=best.compute_mean_reprojection_error(),
-                   cameras_aberrantes=len(find_outliers(read_images(
-                       out / "sparse" / "0" / "images.txt"))[0]))
+                   cameras_aberrantes=len(find_outliers(written)[0]),
+                   videos_mal_reliees=weak_videos(written))
     return metrics
 
 
@@ -82,6 +108,9 @@ def verdict(metrics: dict) -> str:
     if metrics.get("cameras_aberrantes"):
         return (f"géométrie suspecte : {metrics['cameras_aberrantes']} caméras très éloignées, "
                 "lancer urbankintsugi.clean")
+    if metrics.get("videos_mal_reliees"):
+        return ("vidéos mal reliées aux autres : "
+                f"{', '.join(metrics['videos_mal_reliees'])}, vérifier le rendu")
     if metrics["images_alignees"] >= 30 and metrics["taux_alignement"] >= 0.8:
         return "bon candidat pour l'entraînement"
     if metrics["taux_alignement"] >= 0.8:
@@ -96,18 +125,24 @@ def add_options(p: argparse.ArgumentParser) -> None:
                    help="voisins : moins de paires comparées, plus rapide")
     p.add_argument("--mapper", choices=["incremental", "global"], default="incremental",
                    help="global : place les caméras d'un coup, plus rapide, à comparer")
+    p.add_argument("--essais", type=int, default=1,
+                   help="refait le placement N fois et garde le meilleur")
 
 
-def run(folder: Path, out: Path, args: argparse.Namespace) -> None:
+def run(folder: Path, out: Path, args: argparse.Namespace) -> dict:
     start = time.perf_counter()
-    metrics = reconstruct(folder, out, args.threads, args.max_size, args.match, args.mapper)
+    metrics = reconstruct(folder, out, args.threads, args.max_size, args.match, args.mapper,
+                          args.essais)
     metrics["duree_min"] = (time.perf_counter() - start) / 60
     print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
           f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
           f"{metrics['duree_min']:.1f} min")
     print(f"  {verdict(metrics)}")
-    log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper}, metrics,
+    logged = {**metrics, "videos_mal_reliees": len(metrics.get("videos_mal_reliees", []))}
+    log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper,
+             "essais": args.essais}, logged,
             experiment="poses")
+    return metrics
 
 
 def main() -> None:
