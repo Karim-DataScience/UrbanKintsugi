@@ -5,12 +5,16 @@ import shutil
 from pathlib import Path
 
 from .import_frames import list_images
+from .outputs import check_output
 
 
 def densify(group: Path, src: Path, out: Path, prefix: str, step=10, every=2) -> int:
     """`step` doit être la valeur utilisée à l'import ; `every` : une image d'origine sur N."""
     originals = list_images(src)
     pattern = re.compile(re.escape(prefix) + r"_(\d+)\.jpg")
+    generated = re.compile(re.escape(prefix) + r"_.+\.(jpe?g|png)", re.IGNORECASE)
+    check_output(out, [group, src], "densify",
+                 legacy=lambda old: all(generated.fullmatch(p.name) for p in old.iterdir()))
     out.mkdir(parents=True, exist_ok=True)
     # dossier généré : les images d'un essai précédent fausseraient le score des poses
     for old in out.glob("*.jpg"):
@@ -37,7 +41,10 @@ def main() -> None:
     p.add_argument("--every", type=int, default=2)
     args = p.parse_args()
     out = Path("data/postshot") / args.group
-    count = densify(args.groups / args.group, args.src, out, args.prefix, args.step, args.every)
+    try:
+        count = densify(args.groups / args.group, args.src, out, args.prefix, args.step, args.every)
+    except ValueError as error:
+        p.error(str(error))
     print(f"{count} images dans {out}")
 
 

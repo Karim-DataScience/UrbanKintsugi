@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .clean import find_outliers, read_images
 from .diagnostic import weak_videos
+from .outputs import reset_output
 from .tracking import log_run
 
 
@@ -45,8 +46,8 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
     files = sorted(p for p in images.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
     if len(files) < 3:
         raise ValueError(f"il faut au moins 3 images dans {images}")
-    shutil.rmtree(out, ignore_errors=True)
-    (out / "images").mkdir(parents=True)
+    reset_output(out, [images], "poses", legacy=lambda folder: (folder / "database.db").is_file())
+    (out / "images").mkdir()
     for path in files:
         shutil.copy2(path, out / "images" / path.name)
     database = out / "database.db"
@@ -153,7 +154,10 @@ def main() -> None:
     args = p.parse_args()
     for folder in args.images:
         suffix = "_global" if args.mapper == "global" else ""
-        run(folder, args.out / (folder.name + suffix), args)
+        try:
+            run(folder, args.out / (folder.name + suffix), args)
+        except ValueError as error:
+            p.error(str(error))
 
 
 if __name__ == "__main__":

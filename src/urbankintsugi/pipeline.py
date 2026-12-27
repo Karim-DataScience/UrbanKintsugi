@@ -19,9 +19,13 @@ def main() -> None:
     args = p.parse_args()
     for group in args.group:
         dense = Path("data/postshot") / group
-        count = densify(args.groups / group, args.src, dense, args.prefix, args.step, args.every)
-        print(f"{count} images dans {dense}")
-        run(dense, args.out / group, args)
+        try:
+            count = densify(args.groups / group, args.src, dense, args.prefix, args.step,
+                            args.every)
+            print(f"{count} images dans {dense}")
+            run(dense, args.out / group, args)
+        except ValueError as error:
+            p.error(str(error))
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import networkx as nx
 import numpy as np
 
 from .frames import read_image
+from .outputs import check_output, reset_output
 from .tracking import log_run, summarize
 
 LIGHTS = {
@@ -97,6 +98,10 @@ def classify_with_cache(paths, cache: Path, classifier=classify) -> dict[str, st
     return {p.name: known[keys[p]] for p in paths}
 
 
+def previous_groups(folder: Path) -> bool:
+    return (folder / "groupes.html").is_file()
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--frames", type=Path, default=Path("data/frames_import"))
@@ -107,6 +112,11 @@ def main() -> None:
     p.add_argument("--resolution", type=float, default=1.0, help="plus grand = groupes plus petits")
     p.add_argument("--lights", type=Path, default=Path("data/cache/lights.csv"))
     args = p.parse_args()
+    inputs = [args.frames, args.verified, args.lights]
+    try:  # avant CLIP, qui est long
+        check_output(args.out, inputs, "regroup", previous_groups)
+    except ValueError as error:
+        p.error(str(error))
     with open(args.verified, encoding="utf-8") as f:
         pairs = [(r["image_a"], r["image_b"], int(r["inliers"])) for r in csv.DictReader(f)]
     paths, fades = [], 0
@@ -118,8 +128,7 @@ def main() -> None:
     print(f"{fades} fondus ou images voilées écartés")
     lights = classify_with_cache(paths, args.lights)
     groups = build_groups(pairs, lights, args.min_inliers, args.min_size, args.resolution)
-    shutil.rmtree(args.out, ignore_errors=True)
-    args.out.mkdir(parents=True)
+    reset_output(args.out, inputs, "regroup", previous_groups)
     page = ['<meta charset="utf-8"><body>']
     for name, group in groups.items():
         (args.out / name).mkdir()
