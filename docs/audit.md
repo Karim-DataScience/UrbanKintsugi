@@ -3,6 +3,12 @@
 Preuves : **[reproduit]** essayé sur des données de test, **[code]** lu dans le code,
 **[essais]** observé sur les données réelles, **[hypothèse]** non démontré.
 
+## Suite donnée
+
+Défauts 1, 2, 3, 7 et 8 corrigés et testés sur des données synthétiques. Leur effet sur les données
+réelles, en particulier pour le 3, reste à mesurer. Essai de GLUEMAP préparé mais pas lancé :
+voir [essai_gluemap.md](essai_gluemap.md).
+
 ## Points forts
 
 - Chaîne complète, de la vidéo au rendu 3D, sur un seul PC (RTX 5070 Ti 12 Go) [essais].

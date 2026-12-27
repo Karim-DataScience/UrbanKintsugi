@@ -115,6 +115,26 @@ Pour des images déjà extraites d'une vidéo : `python -m urbankintsugi.import_
 
     mlflow ui --backend-store-uri sqlite:///mlflow.db
 
+## Ajouter des photos
+
+Les photos (JPG, PNG, HEIC) sont converties en `photo_<lot>_000000.jpg` et rejoignent les images
+des vidéos. La focale est conservée, la position GPS est retirée, et l'auteur et la licence sont
+notés dans `sources_photos.csv`.
+
+    pip install -e ".[photos]"
+    python -m urbankintsugi.import_photos data\photos\burj --lot burj-sol --auteur "Nom" --licence "CC-BY-4.0"
+    python -m urbankintsugi.retrieval --frames data\frames --out data\retrieval_photos
+    python -m urbankintsugi.verify --frames data\frames --pairs data\retrieval_photos\pairs.csv --out data\groups_verif_photos
+    python -m urbankintsugi.regroup --frames data\frames --verified data\retrieval_photos\verified.csv --out data\groups_photos
+
+La recherche garde les 5 voisins les plus proches, plus 3 dans chaque autre vidéo ou lot de photos
+(`--par-source`). Plus cette valeur est grande, plus la vérification est longue.
+
+## Dossiers de sortie
+
+Une commande refuse un dossier de sortie qui contient ses entrées, ou des fichiers qu'elle n'a pas
+produits. `poses` remplace toujours son propre résultat précédent : changer `--out` pour le garder.
+
 ## Qualité et industrialisation
 
 | Élément | État |

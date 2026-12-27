@@ -12,6 +12,7 @@ dependencies = ["numpy", "opencv-python-headless", "networkx", "pyyaml"]
 vpr = ["huggingface_hub", "safetensors", "pillow", "open_clip_torch"]
 track = ["mlflow"]
 sfm = ["pycolmap"]
+photos = ["pillow", "pillow-heif"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]
