@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .outputs import reset_output
+
 
 def read_images(path: Path) -> list[tuple[list[str], list[str]]]:
     """Deux lignes par image : la pose et le nom, puis les points observés."""
@@ -51,7 +53,8 @@ def clean(model: Path, out: Path, factor=20.0) -> dict[str, int]:
             kept_points.add(parts[0])
             points.append(" ".join(parts[:8] + [value for pair in track for value in pair]))
 
-    shutil.rmtree(out, ignore_errors=True)
+    reset_output(out, [model], "clean",
+                 legacy=lambda folder: {p.name for p in folder.iterdir()} == {"images", "sparse"})
     (out / "sparse" / "0").mkdir(parents=True)
     (out / "images").mkdir()
     cameras, lines = set(), []
@@ -81,9 +84,10 @@ def main() -> None:
     p.add_argument("--factor", type=float, default=20.0)
     args = p.parse_args()
     out = args.out or args.model.with_name(args.model.name + "_propre")
-    if out.resolve() == args.model.resolve():
-        p.error("--out doit être différent du modèle d'origine")
-    result = clean(args.model, out, args.factor)
+    try:
+        result = clean(args.model, out, args.factor)
+    except ValueError as error:
+        p.error(str(error))
     print(f"{result['images']} images gardées, {result['cameras_retirees']} caméras retirées, "
           f"{result['points']} points gardés, {result['points_retires']} retirés")
     print(f"Modèle nettoyé : {out}")

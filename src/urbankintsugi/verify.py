@@ -10,6 +10,7 @@ import numpy as np
 
 from .cache import verify_with_cache
 from .grouping import group_images
+from .outputs import check_output, reset_output
 
 
 def unique_pairs(rows) -> list[tuple[str, str]]:
@@ -61,8 +62,7 @@ def match_pairs(frames: Path, pairs):
 
 def export_groups(groups, frames: Path, out: Path) -> None:
     """Un dossier par groupe et une page HTML pour les contrôler."""
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    reset_output(out, [frames], "verify", legacy=lambda folder: (folder / "groupes.html").is_file())
     page = ['<meta charset="utf-8"><body>']
     for number, group in enumerate(groups, 1):
         folder = out / f"groupe_{number:02d}"
@@ -82,6 +82,11 @@ def main() -> None:
     p.add_argument("--cache", type=Path, default=Path("data/cache/verified.csv"))
     p.add_argument("--min-inliers", type=int, default=50)
     args = p.parse_args()
+    try:  # avant le calcul, qui peut durer des heures
+        check_output(args.out, [args.frames, args.pairs, args.cache], "verify",
+                     legacy=lambda folder: (folder / "groupes.html").is_file())
+    except ValueError as error:
+        p.error(str(error))
     with open(args.pairs, encoding="utf-8") as f:
         pairs = unique_pairs(csv.DictReader(f))
     verified = args.pairs.with_name("verified.csv")

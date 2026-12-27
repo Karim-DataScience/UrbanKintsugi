@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from .frames import read_image
+from .outputs import check_output, mark_output
 from .poses import natural_key
 
 SIZE = (64, 36)
@@ -45,18 +46,15 @@ def find_duplicates(files: list[Path], threshold=4.0) -> tuple[list[Path], list[
 
 def dedup(folder: Path, out: Path, threshold=4.0) -> tuple[int, int]:
     """Copie les images uniques dans `out` ; `folder` n'est jamais modifié."""
-    source, target = folder.resolve(), out.resolve()
-    if target == source or source in target.parents or target in source.parents:
-        raise ValueError("le dossier de sortie doit être séparé du dossier d'origine")
+    check_output(out, [folder], "dedup", legacy=lambda old: (old / "doublons.csv").is_file())
     report = out / "doublons.csv"
-    if out.exists() and any(out.iterdir()) and not report.exists():
-        raise ValueError(f"{out} contient déjà des fichiers qui ne viennent pas de cet outil")
     files = sorted((p for p in folder.iterdir() if p.suffix.lower() in EXTENSIONS),
                    key=lambda p: natural_key(p.name))
     if not files:
         raise ValueError(f"aucune image dans {folder}")
     kept, removed = find_duplicates(files, threshold)
     out.mkdir(parents=True, exist_ok=True)
+    mark_output(out, "dedup")
     for old in out.iterdir():
         if old.suffix.lower() in EXTENSIONS:
             old.unlink()

@@ -6,6 +6,7 @@ from pathlib import Path
 from .clean import clean
 from .dedup import EXTENSIONS, dedup
 from .diagnostic import video_of
+from .outputs import reset_output
 from .poses import add_options, run
 
 MARKER = "sources.txt"
@@ -16,11 +17,7 @@ def gather(sources: list[Path], out: Path) -> int:
     missing = [str(s) for s in sources if not s.is_dir()]
     if missing:
         raise ValueError(f"dossiers introuvables : {', '.join(missing)}")
-    if out.exists() and any(out.iterdir()) and not (out / MARKER).exists():
-        raise ValueError(f"{out} existe déjà et n'a pas été créé par cet outil : "
-                         "choisir un autre nom")
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    reset_output(out, sources, "site", legacy=lambda folder: (folder / MARKER).is_file())
     for source in sources:
         for image in source.iterdir():
             if image.suffix.lower() in EXTENSIONS:
@@ -31,8 +28,9 @@ def gather(sources: list[Path], out: Path) -> int:
 
 def without_videos(folder: Path, out: Path, videos: list[str]) -> int:
     """Copie `folder` sans les images des vidéos données."""
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    reset_output(out, [folder], "site-coeur",
+                 legacy=lambda old: old.name.endswith("_coeur")
+                 and all(p.suffix.lower() in EXTENSIONS for p in old.iterdir()))
     kept = [p for p in folder.iterdir()
             if p.suffix.lower() in EXTENSIONS and video_of(p.name) not in videos]
     for image in kept:

@@ -7,6 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from .outputs import reset_output
 from .tracking import log_run
 
 EVAL = re.compile(r"Eval iter (\d+): PSNR ([\d.]+), ssim ([\d.]+)")
@@ -27,7 +28,9 @@ def prepare(model: Path, dataset: Path) -> None:
     """Ne garde que images et sparse/0 : Brush ne doit pas lire un autre modèle du dossier."""
     if not (model / "sparse" / "0" / "images.txt").is_file() or not (model / "images").is_dir():
         raise FileNotFoundError(f"{model} doit contenir images et sparse/0")
-    shutil.rmtree(dataset, ignore_errors=True)
+    reset_output(dataset, [model], "train",
+                 legacy=lambda folder: folder.name == "dataset"
+                 and {p.name for p in folder.iterdir()} <= {"images", "sparse"})
     shutil.copytree(model / "images", dataset / "images")
     shutil.copytree(model / "sparse" / "0", dataset / "sparse" / "0")
 
@@ -79,7 +82,7 @@ def main() -> None:
     try:
         brush = find_brush(args.brush)
         prepare(args.model, out / "dataset")
-    except FileNotFoundError as error:
+    except (FileNotFoundError, ValueError) as error:
         p.error(str(error))
     metrics = train(command(brush, out / "dataset", out, args))
     exports = sorted(out.glob("*.ply"), key=lambda path: path.stat().st_mtime)
