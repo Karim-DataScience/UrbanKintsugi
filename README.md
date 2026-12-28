@@ -127,8 +127,10 @@ notés dans `sources_photos.csv`.
     python -m urbankintsugi.verify --frames data\frames --pairs data\retrieval_photos\pairs.csv --out data\groups_verif_photos
     python -m urbankintsugi.regroup --frames data\frames --verified data\retrieval_photos\verified.csv --out data\groups_photos
 
-La recherche garde les 5 voisins les plus proches, plus 3 dans chaque autre vidéo ou lot de photos
-(`--par-source`). Plus cette valeur est grande, plus la vérification est longue.
+La recherche garde les 5 voisins les plus proches de chaque image. En plus, une image de vidéo sur 5
+(`--pas`) et chaque photo cherchent leur meilleur voisin (`--par-source`) dans chaque autre vidéo ou
+lot. Avec 18 000 images, 3 voisins par source et toutes les images donnaient 758 000 paires à
+vérifier : trop.
 
 ## Dossiers de sortie
 
