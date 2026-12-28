@@ -26,12 +26,13 @@ def video_and_index(name: str) -> tuple[str, int | None]:
 
 
 def top_matches(names, descriptors, k=5, min_gap=10,
-                per_source=3) -> dict[str, list[tuple[str, float]]]:
+                per_source=1, step=1) -> dict[str, list[tuple[str, float]]]:
     """Les k plus proches voisins, plus les `per_source` meilleurs de chaque autre source.
 
     Une source est une vidéo ou un lot de photos. Sans cela, les quasi-doublons d'une vidéo peuvent
     occuper les k places et empêcher toute comparaison avec les autres. Les images proches dans le
-    temps d'une même vidéo sont ignorées.
+    temps d'une même vidéo sont ignorées. Dans une vidéo, seule une image sur `step` cherche dans
+    les autres sources : ses voisines dans le temps se ressemblent et multiplieraient les paires.
     """
     similarities = descriptors @ descriptors.T
     meta = [video_and_index(n) for n in names]
@@ -49,8 +50,9 @@ def top_matches(names, descriptors, k=5, min_gap=10,
         allowed = ~((series == series[i]) & (np.abs(index - index[i]) < min_gap))
         allowed[i] = False
         chosen = set(best(np.flatnonzero(allowed), scores, k).tolist())
+        searches_elsewhere = np.isnan(index[i]) or index[i] % step == 0  # photos : toujours
         for source, candidates in members.items():
-            if source != series[i]:
+            if searches_elsewhere and source != series[i]:
                 chosen.update(best(candidates, scores, per_source).tolist())
         result[name] = [(names[j], float(scores[j]))
                         for j in sorted(chosen, key=lambda j: (-scores[j], j))]
@@ -98,15 +100,19 @@ def main() -> None:
     p.add_argument("--frames", type=Path, default=Path("data/frames"))
     p.add_argument("--out", type=Path, default=Path("data/retrieval"))
     p.add_argument("-k", type=int, default=5, help="voisins toutes sources confondues")
-    p.add_argument("--par-source", type=int, default=3,
+    p.add_argument("--par-source", type=int, default=1,
                    help="voisins ajoutés dans chaque autre vidéo ou lot de photos (0 : aucun)")
+    p.add_argument("--pas", type=int, default=5,
+                   help="une image de vidéo sur N cherche dans les autres sources")
     args = p.parse_args()
+    if args.pas < 1:
+        p.error("--pas doit valoir au moins 1")
     paths = sorted(args.frames.glob("*.jpg"))
     if not paths:
         raise SystemExit(f"aucune image dans {args.frames}")
     args.out.mkdir(parents=True, exist_ok=True)
     matches = top_matches([x.name for x in paths], describe(paths), k=args.k,
-                          per_source=args.par_source)
+                          per_source=args.par_source, step=args.pas)
     with open(args.out / "pairs.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["image_a", "image_b", "similarite"])

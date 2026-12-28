@@ -48,3 +48,11 @@ def test_image_without_number_does_not_crash():
     names = ["vue.jpg", "port.jpg", "v_000000.jpg"]
     matches = top_matches(names, np.eye(3), k=5, per_source=1)
     assert sorted(n for n, _ in matches["vue.jpg"]) == ["port.jpg", "v_000000.jpg"]
+
+
+def test_only_one_video_image_in_step_searches_other_sources():
+    names = ["v_000000.jpg", "v_000001.jpg", "w_000001.jpg", "photo_a_000001.jpg"]
+    matches = top_matches(names, np.eye(4), k=0, per_source=1, step=5)
+    assert len(matches["v_000000.jpg"]) == 2
+    assert matches["v_000001.jpg"] == []
+    assert len(matches["photo_a_000001.jpg"]) == 2
