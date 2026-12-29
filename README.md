@@ -132,6 +132,23 @@ La recherche garde les 5 voisins les plus proches de chaque image. En plus, une 
 lot. Avec 18 000 images, 3 voisins par source et toutes les images donnaient 758 000 paires à
 vérifier : trop.
 
+## Nommer les groupes et chercher des références
+
+    python -m urbankintsugi.nommer --groups data\groups_photos
+    python -m urbankintsugi.references atlantis
+    $env:MAPILLARY_TOKEN = "..."
+    python -m urbankintsugi.references atlantis --source mapillary
+
+`nommer` propose un bâtiment de `buildings.yaml` pour chaque groupe (CLIP) : c'est à vérifier dans
+`data\noms\noms.html`. `references` télécharge des photos dans `data\references`, avec auteur et
+licence (`sources.csv`) et positions (`geo.csv`). Regarder les images, supprimer celles qui ne
+montrent pas le bâtiment, puis les essayer avec un groupe :
+
+    python -m urbankintsugi.site essai_ref jour_01 data\references\atlantis-wm --groups data\groups_photos
+
+Les positions GPS des photos importées sont notées dans `data\geo\photos.csv`, hors de Git ; elles
+ne restent pas dans les images. Le géoréférencement des modèles n'est pas encore fait.
+
 ## Dossiers de sortie
 
 Une commande refuse un dossier de sortie qui contient ses entrées, ou des fichiers qu'elle n'a pas

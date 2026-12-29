@@ -44,26 +44,33 @@ def build_groups(pairs, lights, min_inliers=80, min_size=10, resolution=1.0):
     return result
 
 
-def classify(paths, batch_size=32) -> dict[str, str]:
+def load_clip():
+    """CLIP ViT-B-32 : (modèle, préparation des images, découpage du texte, appareil)."""
     import open_clip
     import torch
     from huggingface_hub import hf_hub_download
-    from PIL import Image
     from safetensors.torch import load
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"CLIP sur {device}, {len(paths)} images")
     model, _, preprocess = open_clip.create_model_and_transforms("ViT-B-32")
     # Lecture complète en mémoire : la lecture mappée de safetensors plante sur certains Windows.
     weights = Path(hf_hub_download("laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
                                    "open_clip_model.safetensors"))
     state = load(weights.read_bytes())
     model.load_state_dict({k: v for k, v in state.items() if k in model.state_dict()})
-    model = model.eval().to(device)
+    return model.eval().to(device), preprocess, open_clip.get_tokenizer("ViT-B-32"), device
+
+
+def classify(paths, batch_size=32) -> dict[str, str]:
+    import torch
+    from PIL import Image
+
+    model, preprocess, tokenizer, device = load_clip()
+    print(f"CLIP sur {device}, {len(paths)} images")
     names = list(LIGHTS)
     result = {}
     with torch.inference_mode():
-        tokens = open_clip.get_tokenizer("ViT-B-32")(list(LIGHTS.values())).to(device)
+        tokens = tokenizer(list(LIGHTS.values())).to(device)
         text = model.encode_text(tokens)
         text /= text.norm(dim=-1, keepdim=True)
         for start in range(0, len(paths), batch_size):

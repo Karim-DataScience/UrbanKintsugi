@@ -10,8 +10,40 @@ from .poses import natural_key
 
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
 FIELDS = ["image", "origine", "auteur", "licence", "url", "date_import"]
+GEO_FIELDS = ["image", "latitude", "longitude", "altitude", "cap"]
 # Balises EXIF recopiées : ce que COLMAP utilise pour la focale. Ni GPS ni numéro de série.
 MAKE, MODEL, EXIF_IFD, FOCAL, FOCAL_35MM = 0x010F, 0x0110, 0x8769, 0x920A, 0xA405
+
+
+def read_gps(path: Path) -> dict | None:
+    """Position de l'appareil (degrés décimaux), altitude et cap si présents ; sinon None."""
+    from PIL import Image
+
+    with Image.open(path) as source:
+        gps = source.getexif().get_ifd(0x8825)
+    try:
+        latitude, longitude = (
+            (-1 if gps.get(ref) in ("S", "W") else 1)
+            * sum(float(v) / 60 ** i for i, v in enumerate(gps[tag]))
+            for ref, tag in ((1, 2), (3, 4)))
+        altitude = float(gps[6]) * (-1 if gps.get(5) in (1, b"\x01") else 1) if 6 in gps else ""
+        cap = float(gps[17]) if 17 in gps else ""
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180) or latitude == longitude == 0:
+        return None
+    return {"latitude": round(latitude, 7), "longitude": round(longitude, 7),
+            "altitude": altitude, "cap": cap}
+
+
+def append_geo(path: Path, image: str, position: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.is_file()
+    with open(path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, GEO_FIELDS)
+        if new:
+            writer.writeheader()
+        writer.writerow({"image": image, **position})
 
 
 def to_jpeg(path: Path, target: Path, max_side: int) -> bool:
@@ -44,7 +76,8 @@ def to_jpeg(path: Path, target: Path, max_side: int) -> bool:
 
 
 def import_photos(src: Path, out: Path, lot: str, author: str, license_: str, url: str = "",
-                  manifest: Path = Path("sources_photos.csv"), max_side=1600) -> dict[str, int]:
+                  manifest: Path = Path("sources_photos.csv"), max_side=1600,
+                  geo: Path | None = None) -> dict[str, int]:
     """Écrit out/photo_<lot>_000000.jpg, ... ; n'efface et ne remplace aucun fichier."""
     if not re.fullmatch(r"[A-Za-z0-9-]+", lot):
         raise ValueError("le nom de lot ne doit contenir que des lettres, des chiffres et des -")
@@ -67,7 +100,7 @@ def import_photos(src: Path, out: Path, lot: str, author: str, license_: str, ur
         register_heif_opener()
 
     out.mkdir(parents=True, exist_ok=True)
-    result = {"importees": 0, "illisibles": 0, "sans_focale": 0}
+    result = {"importees": 0, "illisibles": 0, "sans_focale": 0, "avec_gps": 0}
     new = not manifest.is_file()
     with open(manifest, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
@@ -77,6 +110,7 @@ def import_photos(src: Path, out: Path, lot: str, author: str, license_: str, ur
             name = f"photo_{lot}_{result['importees']:06d}.jpg"
             try:
                 has_focal = to_jpeg(photo, out / name, max_side)
+                position = read_gps(photo)
             except (OSError, SyntaxError) as error:  # Pillow : fichier abîmé ou inconnu
                 (out / name).unlink(missing_ok=True)
                 print(f"illisible, ignorée : {photo.name} ({error})")
@@ -84,6 +118,9 @@ def import_photos(src: Path, out: Path, lot: str, author: str, license_: str, ur
                 continue
             writer.writerow([name, photo.name, author, license_, url, date.today().isoformat()])
             f.flush()
+            if position and geo:
+                append_geo(geo, name, position)
+                result["avec_gps"] += 1
             result["importees"] += 1
             result["sans_focale"] += not has_focal
     return result
@@ -98,15 +135,17 @@ def main() -> None:
     p.add_argument("--url", default="")
     p.add_argument("--out", type=Path, default=Path("data/frames"))
     p.add_argument("--manifest", type=Path, default=Path("sources_photos.csv"))
+    p.add_argument("--geo", type=Path, default=Path("data/geo/photos.csv"),
+                   help="positions GPS, gardées hors des images et hors de Git")
     p.add_argument("--taille-max", type=int, default=1600)
     args = p.parse_args()
     try:
         result = import_photos(args.src, args.out, args.lot, args.auteur, args.licence, args.url,
-                               args.manifest, args.taille_max)
+                               args.manifest, args.taille_max, args.geo)
     except ValueError as error:
         p.error(str(error))
     print(f"{result['importees']} photos dans {args.out}, {result['illisibles']} illisibles, "
-          f"{result['sans_focale']} sans focale connue")
+          f"{result['sans_focale']} sans focale connue, {result['avec_gps']} avec GPS")
     print(f"Provenance : {args.manifest}")
 
 
