@@ -30,7 +30,7 @@ def test_import_resizes_rotates_keeps_focal_and_records_origin(tmp_path):
     photo(tmp_path / "src" / "IMG_10.JPG")
     (tmp_path / "src" / "casse.jpg").write_bytes(b"pas une image")
 
-    assert run(tmp_path) == {"importees": 2, "illisibles": 1, "sans_focale": 0}
+    assert run(tmp_path) == {"importees": 2, "illisibles": 1, "sans_focale": 0, "avec_gps": 0}
 
     first = tmp_path / "frames" / "photo_burj_000000.jpg"
     with Image.open(first) as image:
@@ -65,3 +65,18 @@ def test_heic_is_converted(tmp_path):
         tmp_path / "src" / "a.heic")
     assert run(tmp_path)["importees"] == 1
     assert (tmp_path / "frames" / "photo_burj_000000.jpg").is_file()
+
+
+def test_gps_is_kept_apart_from_the_image(tmp_path):
+    (tmp_path / "src").mkdir()
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (25.0, 7.0, 48.0), 3: "E", 4: (55.0, 7.0, 12.0), 17: 270.0}
+    Image.new("RGB", (64, 48)).save(tmp_path / "src" / "a.jpg", exif=exif)
+
+    assert run(tmp_path, geo=tmp_path / "geo" / "photos.csv")["avec_gps"] == 1
+
+    with open(tmp_path / "geo" / "photos.csv", encoding="utf-8") as f:
+        row = next(csv.DictReader(f))
+    assert (float(row["latitude"]), float(row["longitude"]), float(row["cap"])) == (25.13, 55.12, 270)
+    with Image.open(tmp_path / "frames" / row["image"]) as image:
+        assert 0x8825 not in image.getexif()

@@ -1,0 +1,10 @@
+# Bâtiments reconnus par `nommer` et `references`.
+# Coordonnées approximatives (centre de la recherche Mapillary) : à corriger si besoin.
+- {slug: atlantis, name: Atlantis The Palm, lat: 25.1304, lon: 55.1171}
+- {slug: burj-al-arab, name: Burj Al Arab, lat: 25.1412, lon: 55.1853}
+- {slug: burj-khalifa, name: Burj Khalifa, lat: 25.1972, lon: 55.2744}
+- {slug: museum-of-the-future, name: Museum of the Future, lat: 25.2193, lon: 55.2819}
+- {slug: dubai-frame, name: Dubai Frame, lat: 25.2355, lon: 55.3003}
+- {slug: emirates-towers, name: Emirates Towers, lat: 25.2177, lon: 55.2828}
+- {slug: cayan-tower, name: Cayan Tower, lat: 25.0866, lon: 55.1449}
+- {slug: ain-dubai, name: Ain Dubai, lat: 25.0798, lon: 55.1232}
