@@ -1,5 +1,6 @@
 """Poses caméra d'un groupe avec COLMAP, et score d'alignement."""
 import argparse
+import itertools
 import re
 import shutil
 import time
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from .clean import find_outliers, read_images
 from .diagnostic import weak_videos
+from .matching import fill_database
 from .outputs import reset_output
 from .tracking import log_run
 
@@ -39,7 +41,8 @@ def healthy_cameras(model, folder: Path) -> int:
 
 
 def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
-                match="toutes", mapper="incremental", essais=1) -> dict[str, float]:
+                match="toutes", mapper="incremental", essais=1,
+                traits="sift") -> dict[str, float]:
     """Écrit out/images et out/sparse/0 (format COLMAP) ; retourne les mesures."""
     import pycolmap
 
@@ -51,19 +54,25 @@ def reconstruct(images: Path, out: Path, threads=8, max_size=1600,
     for path in files:
         shutil.copy2(path, out / "images" / path.name)
     database = out / "database.db"
-    # sans limite, COLMAP traite une image par cœur en pleine taille et sature la mémoire
-    options = pycolmap.FeatureExtractionOptions()
-    options.num_threads = threads
-    options.max_image_size = max_size
-    pycolmap.extract_features(database, out / "images", extraction_options=options)
-    if match == "voisins":
-        pairs = neighbour_pairs([path.name for path in files])
-        (out / "pairs.txt").write_text("".join(f"{a} {b}\n" for a, b in pairs), encoding="utf-8")
-        pairing = pycolmap.ImportedPairingOptions()
-        pairing.match_list_path = out / "pairs.txt"
-        pycolmap.match_image_pairs(database, pairing_options=pairing)
+    if traits == "aliked":
+        names = sorted((path.name for path in files), key=natural_key)
+        pairs = (neighbour_pairs(names) if match == "voisins"
+                 else list(itertools.combinations(names, 2)))
+        fill_database(database, out / "images", pairs, max_size)
     else:
-        pycolmap.match_exhaustive(database)
+        # sans limite, COLMAP traite une image par cœur en pleine taille et sature la mémoire
+        options = pycolmap.FeatureExtractionOptions()
+        options.num_threads = threads
+        options.max_image_size = max_size
+        pycolmap.extract_features(database, out / "images", extraction_options=options)
+        if match == "voisins":
+            pairs = neighbour_pairs([path.name for path in files])
+            (out / "pairs.txt").write_text("".join(f"{a} {b}\n" for a, b in pairs), encoding="utf-8")
+            pairing = pycolmap.ImportedPairingOptions()
+            pairing.match_list_path = out / "pairs.txt"
+            pycolmap.match_image_pairs(database, pairing_options=pairing)
+        else:
+            pycolmap.match_exhaustive(database)
     models = []
     for attempt in range(essais):
         target = out / "models" / str(attempt)
@@ -122,6 +131,8 @@ def verdict(metrics: dict) -> str:
 def add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--threads", type=int, default=8, help="images traitées en parallèle")
     p.add_argument("--max-size", type=int, default=1600, help="taille d'image pour l'extraction")
+    p.add_argument("--traits", choices=["sift", "aliked"], default="sift",
+                   help="aliked : ALIKED + LightGlue (PyTorch), pour les grands écarts de vue")
     p.add_argument("--match", choices=["toutes", "voisins"], default="toutes",
                    help="voisins : moins de paires comparées, plus rapide")
     p.add_argument("--mapper", choices=["incremental", "global"], default="incremental",
@@ -133,7 +144,7 @@ def add_options(p: argparse.ArgumentParser) -> None:
 def run(folder: Path, out: Path, args: argparse.Namespace) -> dict:
     start = time.perf_counter()
     metrics = reconstruct(folder, out, args.threads, args.max_size, args.match, args.mapper,
-                          args.essais)
+                          args.essais, args.traits)
     metrics["duree_min"] = (time.perf_counter() - start) / 60
     print(f"{folder.name} : {metrics['images_alignees']}/{metrics['images']} images alignées, "
           f"{metrics['points_3d']} points, erreur {metrics['erreur_reprojection']:.2f} px, "
@@ -141,6 +152,7 @@ def run(folder: Path, out: Path, args: argparse.Namespace) -> dict:
     print(f"  {verdict(metrics)}")
     logged = {**metrics, "videos_mal_reliees": len(metrics.get("videos_mal_reliees", []))}
     log_run({"groupe": folder.name, "match": args.match, "mapper": args.mapper,
+             "traits": args.traits,
              "essais": args.essais}, logged,
             experiment="poses")
     return metrics
