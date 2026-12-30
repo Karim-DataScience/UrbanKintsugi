@@ -149,6 +149,14 @@ montrent pas le bâtiment, puis les essayer avec un groupe :
 Les positions GPS des photos importées sont notées dans `data\geo\photos.csv`, hors de Git ; elles
 ne restent pas dans les images. Le géoréférencement des modèles n'est pas encore fait.
 
+## Images prises sous des angles très différents
+
+Par défaut, COLMAP utilise SIFT. `--traits aliked` (pour `poses`, `site` et `pipeline`) calcule les
+correspondances avec ALIKED + LightGlue et les écrit dans la base de COLMAP. Il faut PyTorch et
+LightGlue, comme pour `verify`.
+
+    python -m urbankintsugi.site mon_site jour_01 --groups data\groups_photos --traits aliked
+
 ## Dossiers de sortie
 
 Une commande refuse un dossier de sortie qui contient ses entrées, ou des fichiers qu'elle n'a pas
