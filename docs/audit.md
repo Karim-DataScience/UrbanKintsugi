@@ -6,8 +6,9 @@ Preuves : **[reproduit]** essayé sur des données de test, **[code]** lu dans l
 ## Suite donnée
 
 Défauts 1, 2, 3, 7 et 8 corrigés et testés sur des données synthétiques. Leur effet sur les données
-réelles, en particulier pour le 3, reste à mesurer. Essai de GLUEMAP préparé mais pas lancé :
-voir [essai_gluemap.md](essai_gluemap.md).
+réelles, en particulier pour le 3, reste à mesurer. GLUEMAP essayé sans gain sur Downtown
+([essai_gluemap.md](essai_gluemap.md)). Essais ALIKED et photos de référence :
+[essais_aliked.md](essais_aliked.md).
 
 ## Points forts
 

@@ -1,9 +1,21 @@
 # Essai de GLUEMAP sur Downtown
 
 But : voir si [GLUEMAP](https://github.com/colmap/gluemap) relie mieux les trois vidéos de
-Downtown que COLMAP. **Aucun calcul n'a encore été lancé.**
+Downtown que COLMAP.
 
-## Ce qui a été vérifié (commit `bb5e0b3`, Ubuntu 24.04, sans carte graphique)
+## Résultat (112 images, 45 min)
+
+112/112 images alignées, 75 898 points, erreur 0,76 px. PSNR 26,48, SSIM 0,831 (non comparables
+directement à `batiment_2`).
+
+| Part des points vue par une autre vidéo | `dubai_02` | `dubai_05` | `dubai_11` |
+|---|---|---|---|
+| COLMAP (`batiment_2`) | 0,2 % | 2,9 % | 3,2 % |
+| GLUEMAP | 0,2 % | 3,0 % | 2,4 % |
+
+**GLUEMAP ne relie pas mieux les vidéos.** Les rendus n'ont pas été comparés à l'œil.
+
+## Ce qui avait été vérifié avant (commit `bb5e0b3`, Ubuntu 24.04, sans carte graphique)
 
 - L'extension C++ se compile avec les paquets Ubuntu, avec PyTorch 2.7.1.
 - `gluemap-demo --help` démarre et les classes des modèles s'importent.
@@ -11,9 +23,12 @@ Downtown que COLMAP. **Aucun calcul n'a encore été lancé.**
 - GLUEMAP fige PyTorch 2.4.1. La RTX 5070 Ti (sm_120) demande un PyTorch construit avec
   CUDA 12.8 : on installe donc la version 2.7.1+cu128, hors des consignes officielles.
 
-## Non vérifié
+## Pièges rencontrés
 
-WSL2, mémoire GPU sur 12 Go, téléchargements depuis Hugging Face, durée, qualité.
+- Lancer les commandes depuis `~/gluemap` (chemins relatifs des poids et de la configuration).
+- Avec PyTorch 2.7.1, les poids se chargent seulement après
+  `export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1`. Ce réglage autorise un fichier de poids à exécuter du
+  code : ne l'utiliser qu'avec les fichiers officiels ci-dessous.
 
 ## Licence
 
@@ -56,6 +71,7 @@ Poids des modèles :
 
 Calcul, sur une copie des images (les lots sont réduits par prudence pour 12 Go) :
 
+    cd ~/gluemap && export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
     mkdir -p ~/essai/images
     cp /mnt/d/UrbanKintsugi/data/poses_multi/batiment_2/images/*.jpg ~/essai/images/
     gluemap-demo --config configs/example.yaml --images_path ~/essai/images --intrinsics_mode PER_CAMERA --batch_size 4 --retrieval_batch_size 8 --write_path ~/essai/resultat 2>&1 | tee ~/essai/journal.txt
