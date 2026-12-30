@@ -47,6 +47,8 @@ angles jamais filmés, et ne se comparent pas d'une scène à l'autre.
   mal placées avaient ruiné un modèle à 0,37 px d'erreur.
 - **Le placement des caméras n'est pas stable** : sur les mêmes correspondances, trois essais ont
   donné 108, 63 et 65 caméras bien placées.
+- **ALIKED + LightGlue** (`--traits aliked`) place des images que SIFT laisse de côté
+  ([essais](docs/essais_aliked.md)).
 - **Retirer les quasi-doublons** a fait passer un calcul de poses d'environ 86 à 26 minutes
   (de 210 à 137 images).
 
