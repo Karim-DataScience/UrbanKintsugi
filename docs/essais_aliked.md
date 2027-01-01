@@ -24,6 +24,22 @@ Poses : 42 min (15 931 paires). Entraînement : 15 min.
 Les images de contrôle diffèrent d'une ligne à l'autre. À l'œil, `atlantis_propre` (179 images)
 reste meilleur que les modèles ALIKED de `jour_33`.
 
+## Downtown, 112 images
+
+| | SIFT (`batiment_2`) | ALIKED |
+|---|---|---|
+| Images placées | 106 | 112/112 |
+| `dubai_02` : points vus par une autre vidéo | 0,2 % | 9,2 % |
+| `dubai_05` | 2,9 % | 13,8 % |
+| `dubai_11` | 3,2 % | 11,9 % |
+| Points communs `dubai_02` / `dubai_05` | 67 à 75 | 1 267 |
+| Points communs `dubai_05` / `dubai_11` | 295 | 118 |
+| PSNR / SSIM | 27,28 / 0,872 | 27,07 / 0,845 |
+
+Erreur 1,00 px, 28 217 points, poses 13 min. `dubai_01` (3 images) apparaît aussi. Les vidéos sont
+mieux reliées, mais faiblement : `dubai_02` reste sous le seuil de 10 %. Les images de contrôle
+diffèrent, et **le rendu n'a pas encore été comparé à l'œil**.
+
 ## Photos extérieures
 
 - 7 photos Pexels : aucune placée avec SIFT dans les essais faits (une seule testée à part).
@@ -38,4 +54,4 @@ reste meilleur que les modèles ALIKED de `jour_33`.
 
 ## Non vérifié
 
-Effet d'ALIKED sur Downtown ; variation d'un entraînement à l'autre (0,45 dB observé une fois).
+Rendus ALIKED à 179 images et sur Downtown à l'œil ; variation d'un entraînement à l'autre (0,45 dB observé une fois).
